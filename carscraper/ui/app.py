@@ -8,6 +8,7 @@ from ..models import Query
 from ..config import MODEL_CATALOG
 from ..sources import SOURCES
 from ..runner import run
+from .widgets import CarIcon, CarProgress
 
 DEFAULT_MODELS = {"Outback", "RAV4", "CR-V", "CX-5", "Forester", "Crosstrek"}
 
@@ -40,6 +41,8 @@ class App(tk.Tk):
             self.vars[key] = tk.StringVar(value=default)
             ttk.Entry(box, textvariable=self.vars[key], width=16).grid(
                 row=r * 2 + 1, column=c, sticky="w", padx=8, pady=(0, 6))
+        box.columnconfigure(3, weight=1)
+        CarIcon(box).grid(row=0, column=3, rowspan=4, sticky="e", padx=16)
 
         # sources
         sbox = ttk.LabelFrame(self, text="Sources")
@@ -54,10 +57,13 @@ class App(tk.Tk):
         mbox = ttk.LabelFrame(self, text="Models")
         mbox.pack(fill="x", **pad)
         self.model_vars = {}
-        for name in MODEL_CATALOG:
+        PER_ROW = 3                      # models per line; change to reflow
+        for i, name in enumerate(MODEL_CATALOG):
             self.model_vars[name] = tk.BooleanVar(value=name in DEFAULT_MODELS)
+            r, c = divmod(i, PER_ROW)
             ttk.Checkbutton(mbox, text=f"{MODEL_CATALOG[name].make} {name}",
-                            variable=self.model_vars[name]).pack(side="left", padx=8, pady=4)
+                            variable=self.model_vars[name]).grid(
+                row=r, column=c, sticky="w", padx=8, pady=4)
 
         # output + options
         obox = ttk.LabelFrame(self, text="Output")
@@ -77,7 +83,7 @@ class App(tk.Tk):
         self.stop_btn.pack(side="left", padx=4)
         self.open_btn = ttk.Button(bbox, text="Open results", command=self._open_results, state="disabled")
         self.open_btn.pack(side="left", padx=4)
-        self.progress = ttk.Progressbar(bbox, mode="indeterminate", length=180)
+        self.progress = CarProgress(bbox, width=260, height=36)
         self.progress.pack(side="right", padx=4)
 
         # log
@@ -125,7 +131,7 @@ class App(tk.Tk):
         self.run_btn.config(state="disabled")
         self.stop_btn.config(state="normal")
         self.open_btn.config(state="disabled")
-        self.progress.start(12)
+        self.progress.start(15)
         threading.Thread(target=self._worker, args=(query, self.headless_var.get()),
                          daemon=True).start()
 

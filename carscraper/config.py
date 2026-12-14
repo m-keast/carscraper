@@ -26,6 +26,9 @@ YEAR_VALUE = 1250
 BASE_YEAR = 2010
 MIN_ADJUSTED_COST = 10000      # rows scoring below this are dropped (likely bad data)
 
+# When the same car appears on several sources, keep the one from the earliest source here.
+SOURCE_PRIORITY = ["CarGurus", "Edmunds", "AutoTempest"]
+
 # Positive = worse expected reliability/resale. Judgment calls; tune freely.
 MODEL_ADJUSTMENT = {
     "RAV4": -500,

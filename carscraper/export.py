@@ -6,6 +6,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import config
 from .models import Listing, Query
 
 HEADERS = ["Listing", "Source", "Make", "Model", "Year", "Price", "Miles",
@@ -28,14 +29,27 @@ def apply_limits(listings, query: Query):
     return kept
 
 
+def _rank(source):
+    order = config.SOURCE_PRIORITY
+    return order.index(source) if source in order else len(order)
+
+
 def dedupe(listings):
-    """Remove duplicates across sources using Listing.dedupe_key().
-    Keeps the first one seen (i.e. follows the order of query.sources), which keeps the
-    choice stable from run to run so the NEW/GONE tracking doesn't flip-flop."""
-    best = {}
-    for l in listings:
-        best.setdefault(l.dedupe_key(), l)
-    return list(best.values())
+    """Remove duplicates across sources. Two listings are the same car if their VINs match
+    OR their (year, make, model, miles) match. The one from the higher-priority source
+    (config.SOURCE_PRIORITY) is kept; the choice is the same every run, so the
+    NEW/GONE tracking doesn't flip-flop."""
+    kept, by_vin, by_fuzzy = [], set(), set()
+    for l in sorted(listings, key=lambda l: _rank(l.source)):      # stable sort
+        vk, fk = l.vin_key(), l.fuzzy_key()
+        if (vk and vk in by_vin) or (fk and fk in by_fuzzy):
+            continue
+        kept.append(l)
+        if vk:
+            by_vin.add(vk)
+        if fk:
+            by_fuzzy.add(fk)
+    return kept
 
 
 # ---------------------------------------------------------------- previous workbook
