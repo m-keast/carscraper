@@ -4,7 +4,8 @@ A desktop tool that searches multiple used-car sites for the models you care abo
 
 <!-- Replace with a screenshot of the UI -->
 <img width="410" height="466" alt="image" src="https://github.com/user-attachments/assets/a3a8828b-6110-4030-87da-832b90ec8a02" />
-<img width="485" height="143" alt="image" src="https://github.com/user-attachments/assets/a58a67c7-680f-45ed-990a-7520f9e68151" />
+<img width="374" height="335" alt="image" src="https://github.com/user-attachments/assets/f75ec1e3-2fbe-47bd-85d2-ffb4d955ccb3" />
+
 
 
 ## Features
