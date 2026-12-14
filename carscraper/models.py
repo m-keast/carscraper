@@ -1,4 +1,5 @@
 """Plain data objects shared by every layer."""
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -38,8 +39,15 @@ class Listing:
     status: str = ""                      # "NEW", "UPDATED", "GONE" or ""
     notes: str = ""                       # typed by hand in the workbook; carried over between runs
 
-    def dedupe_key(self):
-        """Used by export.dedupe(). VIN if known, else a fuzzy fallback."""
-        if self.vin:
-            return ("vin", self.vin.upper())
-        return (self.year, self.make.lower(), self.model.lower(), self.price, self.miles)
+    def vin_key(self):
+        """VIN (upper-case) or '' when the source doesn't show one."""
+        return self.vin.strip().upper() if self.vin else ""
+
+    def fuzzy_key(self):
+        """(year, make, model, miles) for matching listings across sites that lack a VIN.
+        Price is left out on purpose: sites can differ slightly (fees, shipping).
+        None when year or miles is unknown, so it can't match anything."""
+        if self.year is None or self.miles is None:
+            return None
+        norm = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
+        return (self.year, norm(self.make), norm(self.model), self.miles)
