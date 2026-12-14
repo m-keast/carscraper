@@ -3,7 +3,8 @@
 A desktop tool that searches multiple used-car sites for the models you care about, merges the results into one Excel workbook, scores each listing with an "adjusted cost," and tracks what's new, changed, or gone between runs.
 
 <!-- Replace with a screenshot of the UI -->
-![Car Scraper UI](<img width="410" height="466" alt="image" src="https://github.com/user-attachments/assets/eeadbb5a-cfb1-4577-b2ff-e570922a1bfb" />)
+![Car Scraper UI](<img width="410" height="466" alt="image" src="https://github.com/user-attachments/assets/c61e04e1-b0a1-41d1-98f0-23d2607f00a0" />
+)
 
 ## Features
 
