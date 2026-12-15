@@ -15,10 +15,14 @@ WIDTHS = [42, 13, 10, 12, 7, 11, 11, 22, 13, 15, 13, 10, 45]
 
 
 def apply_limits(listings, query: Query):
-    """Drop listings over max_price / max_miles or under min_year.
-    Blank (None) values are kept."""
+    """Drop listings over max_price / max_miles, under min_year, or for a model you didn't
+    select (sites sometimes mix in 'similar' cars). Blank (None) values are kept."""
+    norm = lambda s: "".join(ch for ch in (s or "").lower() if ch.isalnum())
+    wanted = {norm(m) for m in query.models}
     kept = []
     for l in listings:
+        if l.model and wanted and norm(l.model) not in wanted:
+            continue
         if l.price is not None and l.price > query.max_price:
             continue
         if l.miles is not None and l.miles > query.max_miles:
@@ -159,6 +163,7 @@ def write_xlsx(listings, path: str):
 
     link_font = Font(color="0563C1", underline="single")
     gone_font = Font(color="808080", italic=True)
+    clean_font = Font(bold = True)
     for r, l in enumerate(rows, start=2):
         ws.append([l.title, l.source, l.make, l.model, l.year, l.price, l.miles,
                    l.location, l.distance, l.adjusted_cost, l.date_fetched, l.status, l.notes])
@@ -174,6 +179,9 @@ def write_xlsx(listings, path: str):
         elif l.status == "GONE":
             for c in ws[r][1:]:
                 c.font = gone_font
+        if l.notes[:5] == "Clean":
+            for c in ws[r][1:]:
+                c.font = clean_font
 
     for i, w in enumerate(WIDTHS, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
