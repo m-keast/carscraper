@@ -19,7 +19,9 @@ from .. import config
 BASE = "https://www.edmunds.com"
 SEARCH_PATH = "/inventory/srp.html"      # unverified
 PAGE_PARAM = "pagenumber"                # unverified
-EXTRA_PARAMS = ""                        # e.g. "&sort=price%3Aasc" or price/mileage params you find
+MIN_PRICE = 0                            # Edmunds takes ranges: price=min-max, mileage=min-max
+MIN_MILES = 0
+EXTRA_PARAMS = ""                      # e.g. "&sort=price%3Aasc" or price/mileage params you find
 
 
 class Edmunds(Source):
@@ -37,8 +39,10 @@ class Edmunds(Source):
         make_q = quote(",".join(makes), safe="")       # ',' -> %2C
         model_q = quote(",".join(models), safe="")     # '|' -> %7C
         url = (
-            f"{BASE}{SEARCH_PATH}?inventorytype=used%2Ccpo&make={make_q}&model={model_q}"
-            f"&radius={query.radius}&zip={query.zip_code}{EXTRA_PARAMS}"
+            f"{BASE}{SEARCH_PATH}?inventorytype=used%2Ccpo&make={make_q}"
+            f"&mileage={MIN_MILES}-{query.max_miles}&model={model_q}"
+            f"&price={MIN_PRICE}-{query.max_price}&radius={query.radius}"
+            f"&year={query.min_year}-*&zip={query.zip_code}{EXTRA_PARAMS}"
         )
         if page > 1:
             url += f"&{PAGE_PARAM}={page}"
