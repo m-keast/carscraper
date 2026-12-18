@@ -43,16 +43,20 @@ def dedupe(listings):
     OR their (year, make, model, miles) match. The one from the higher-priority source
     (config.SOURCE_PRIORITY) is kept; the choice is the same every run, so the
     NEW/GONE tracking doesn't flip-flop."""
-    kept, by_vin, by_fuzzy = [], set(), set()
+    kept, by_vin, by_fuzzy = [], {}, {}
     for l in sorted(listings, key=lambda l: _rank(l.source)):      # stable sort
         vk, fk = l.vin_key(), l.fuzzy_key()
-        if (vk and vk in by_vin) or (fk and fk in by_fuzzy):
+        winner = (by_vin.get(vk) if vk else None) or (by_fuzzy.get(fk) if fk else None)
+        if winner is not None:
+            # duplicate: keep the winner, but don't lose notes typed on the loser
+            if l.notes and l.notes not in winner.notes:
+                winner.notes = f"{winner.notes} | {l.notes}" if winner.notes else l.notes
             continue
         kept.append(l)
         if vk:
-            by_vin.add(vk)
+            by_vin[vk] = l
         if fk:
-            by_fuzzy.add(fk)
+            by_fuzzy[fk] = l
     return kept
 
 
@@ -97,19 +101,22 @@ def read_xlsx(path: str):
     return out
 
 
-def merge_with_existing(fresh, existing, ok_sources, today: str = None):
+def merge_with_existing(fresh, existing, today: str = None):
     """Combine this run's listings with the previous workbook's rows.
 
     Matched on (source, url):
       new listing            -> NEW,     date_fetched = today
       price changed          -> UPDATED, date_fetched = today  (stays NEW if it was NEW today)
-      back after being GONE  -> UPDATED, date_fetched = today
       unchanged              -> status cleared, date_fetched kept
-      missing this run       -> GONE if its source scraped successfully, else left as it was
+      missing this run       -> kept exactly as it was (the link may well still be live)
     NEW/UPDATED only survive for rows changed today, so re-running the same day keeps them.
+    Old workbooks may contain a legacy 'GONE' status; it is cleared.
     """
     today = today or date.today().isoformat()
     old = {(l.source, l.url): l for l in existing}
+    for prev in old.values():
+        if prev.status == "GONE":
+            prev.status = ""
     merged, seen = [], set()
 
     for l in fresh:
@@ -120,8 +127,6 @@ def merge_with_existing(fresh, existing, ok_sources, today: str = None):
             l.notes = prev.notes                      # keep hand-typed notes
         if prev is None:
             l.status, l.date_fetched = "NEW", today
-        elif prev.status == "GONE":
-            l.status, l.date_fetched = "UPDATED", today
         elif prev.price != l.price:
             was_new_today = prev.status == "NEW" and prev.date_fetched == today
             l.status, l.date_fetched = ("NEW" if was_new_today else "UPDATED"), today
@@ -133,9 +138,7 @@ def merge_with_existing(fresh, existing, ok_sources, today: str = None):
     for key, prev in old.items():
         if key in seen:
             continue
-        if prev.source in ok_sources:
-            prev.status = "GONE"
-        elif prev.date_fetched != today and prev.status != "GONE":
+        if prev.date_fetched != today:
             prev.status = ""
         merged.append(prev)
     return merged
@@ -149,9 +152,11 @@ _FILLS = {
 
 
 def write_xlsx(listings, path: str):
-    """Write a workbook sorted by adjusted cost (GONE rows last) with real hyperlinks."""
-    rows = sorted(listings, key=lambda l: (l.status == "GONE", l.adjusted_cost is None,
-                                           l.adjusted_cost or 0))
+    """Write a workbook sorted by adjusted cost with real hyperlinks.
+
+    Rows whose Notes start with config.CLEAN_NOTE_PREFIX are bold black; all other text is
+    the lighter config.DEFAULT_TEXT_COLOR."""
+    rows = sorted(listings, key=lambda l: (l.adjusted_cost is None, l.adjusted_cost or 0))
 
     wb = Workbook()
     ws = wb.active
@@ -161,27 +166,25 @@ def write_xlsx(listings, path: str):
         c.font = Font(bold=True)
         c.alignment = Alignment(horizontal="center")
 
-    link_font = Font(color="0563C1", underline="single")
-    gone_font = Font(color="808080", italic=True)
-    clean_font = Font(bold = True)
+    plain = Font(color=config.DEFAULT_TEXT_COLOR)
+    plain_link = Font(color=config.DEFAULT_TEXT_COLOR, underline="single")
+    clean = Font(color="000000", bold=True)
+    clean_link = Font(color="000000", bold=True, underline="single")
+    prefix = config.CLEAN_NOTE_PREFIX.lower()
     for r, l in enumerate(rows, start=2):
         ws.append([l.title, l.source, l.make, l.model, l.year, l.price, l.miles,
                    l.location, l.distance, l.adjusted_cost, l.date_fetched, l.status, l.notes])
-        cell = ws.cell(row=r, column=1)
-        cell.hyperlink = l.url
-        cell.font = link_font
+        is_clean = (l.notes or "").strip().lower().startswith(prefix)
+        for c in ws[r]:
+            c.font = clean if is_clean else plain
+            if l.status in _FILLS:
+                c.fill = _FILLS[l.status]
+        link_cell = ws.cell(row=r, column=1)
+        link_cell.hyperlink = l.url
+        link_cell.font = clean_link if is_clean else plain_link
         ws.cell(row=r, column=6).number_format = "$#,##0"
         ws.cell(row=r, column=7).number_format = "#,##0"
         ws.cell(row=r, column=10).number_format = "$#,##0"
-        if l.status in _FILLS:
-            for c in ws[r]:
-                c.fill = _FILLS[l.status]
-        elif l.status == "GONE":
-            for c in ws[r][1:]:
-                c.font = gone_font
-        if l.notes[:5] == "Clean":
-            for c in ws[r][1:]:
-                c.font = clean_font
 
     for i, w in enumerate(WIDTHS, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w

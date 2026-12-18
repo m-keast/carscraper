@@ -29,9 +29,9 @@ class CarGurus(Source):
                 seen.add(make)
             parts.append(f"{make}/{model}")
         paths = quote(",".join(parts), safe="")
-        # CarGurus has no min-year param here; export.apply_limits filters it afterwards.
+        # startYear is from memory (unverified); export.apply_limits enforces min_year anyway.
         return (
-            f"{BASE}/search?zip={query.zip_code}&maxPrice={query.max_price}"
+            f"{BASE}/search?zip={query.zip_code}&maxPrice={query.max_price}&startYear={query.min_year}"
             f"&dealRatings={query.deal_ratings}&distance={query.radius}"
             f"&sortDirection=ASC&sortType=DEAL_SCORE&makeModelTrimPaths={paths}"
             f"&nonShippableBaseline=10&maxMileage={query.max_miles}"

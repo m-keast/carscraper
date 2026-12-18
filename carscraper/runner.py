@@ -20,7 +20,7 @@ def run(query: Query, log=print, stop_event=None, headless: bool = False) -> str
     if not query.models:
         raise ValueError("No models selected")
 
-    all_listings, ok_sources = [], set()
+    all_listings = []
     driver = make_driver(headless)
     try:
         for name in query.sources:
@@ -32,17 +32,15 @@ def run(query: Query, log=print, stop_event=None, headless: bool = False) -> str
                 found = SOURCES[name]().scrape(driver, query, log, stop_event)
                 log(f"{name}: {len(found)} listings")
                 all_listings += found
-                if found:                    # 0 results = probably blocked, so don't trust it
-                    ok_sources.add(name)     # enough to mark missing rows as GONE
-                else:
-                    log(f"{name}: no listings found; its existing rows won't be marked GONE")
+                if not found:
+                    log(f"{name}: no listings found (blocked, or nothing matched?)")
             except Exception as e:           # one bad source must not kill the run
                 log(f"{name} failed: {e}")
     finally:
         driver.quit()
 
     listings = export.apply_limits(all_listings, query)
-    log(f"{len(all_listings) - len(listings)} dropped by price/miles/year limits")
+    log(f"{len(all_listings) - len(listings)} dropped by price/miles/year/model limits")
     deduped = export.dedupe(listings)
     log(f"{len(listings) - len(deduped)} duplicates removed")
 
@@ -53,15 +51,20 @@ def run(query: Query, log=print, stop_event=None, headless: bool = False) -> str
         existing = []
         log(f"Could not read existing workbook ({e}); starting fresh")
 
-    merged = export.merge_with_existing(deduped, existing, ok_sources)
+    merged = export.merge_with_existing(deduped, existing)
+    # Leftover rows from earlier runs can duplicate a newly found listing from another source
+    n = len(merged)
+    merged = export.dedupe(merged)
+    log(f"{n - len(merged)} duplicates removed against the existing workbook")
     scoring.score_all(merged)
-    # adjusted_cost only exists after scoring, so this filter has to run here
+    # adjusted_cost only exists after scoring, so these filters have to run here
     before = len(merged)
-    merged = [l for l in merged
-              if l.adjusted_cost is None or l.adjusted_cost >= config.MIN_ADJUSTED_COST]
-    log(f"{before - len(merged)} dropped for adjusted cost under ${config.MIN_ADJUSTED_COST:,}")
-    counts = {s: sum(1 for l in merged if l.status == s) for s in ("NEW", "UPDATED", "GONE")}
-    log(f"NEW {counts['NEW']}, UPDATED {counts['UPDATED']}, GONE {counts['GONE']}")
+    merged = [l for l in merged if l.adjusted_cost is None
+              or config.MIN_ADJUSTED_COST <= l.adjusted_cost <= config.MAX_ADJUSTED_COST]
+    log(f"{before - len(merged)} dropped for adjusted cost outside "
+        f"${config.MIN_ADJUSTED_COST:,}-${config.MAX_ADJUSTED_COST:,}")
+    counts = {s: sum(1 for l in merged if l.status == s) for s in ("NEW", "UPDATED")}
+    log(f"NEW {counts['NEW']}, UPDATED {counts['UPDATED']}")
 
     path = query.output_path
     try:

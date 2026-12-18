@@ -25,6 +25,12 @@ MILE_COST = 0.12
 YEAR_VALUE = 1250
 BASE_YEAR = 2010
 MIN_ADJUSTED_COST = 10000      # rows scoring below this are dropped (likely bad data)
+MAX_ADJUSTED_COST = 16000      # rows scoring above this are dropped
+
+# Workbook styling: rows whose Notes start with CLEAN_NOTE_PREFIX (any case) are bold black;
+# everything else uses the lighter DEFAULT_TEXT_COLOR so the clean ones stand out.
+CLEAN_NOTE_PREFIX = "clean"
+DEFAULT_TEXT_COLOR = "A6A6A6"
 
 # When the same car appears on several sources, keep the one from the earliest source here.
 SOURCE_PRIORITY = ["CarGurus", "Edmunds", "AutoTempest"]
